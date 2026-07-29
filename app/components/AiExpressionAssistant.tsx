@@ -10,6 +10,7 @@ export type AiExpression = {
   usage: string
   scene: string
   mode?: 'ai' | 'demo'
+  fallback?: boolean
 }
 
 const scenes = [
@@ -58,6 +59,7 @@ export default function AiExpressionAssistant({ onAddPractice, onAddReview }: { 
     <div className="mt-6"><label htmlFor="expression-input" className="text-sm font-bold">2. 输入你想表达的中文或英文</label><textarea id="expression-input" value={input} onChange={event => setInput(event.target.value)} placeholder={selected.prompt} maxLength={500} className="mt-3 w-full min-h-32 resize-y rounded-[7px] bg-white border border-[#e5d8d4] p-4 leading-7" /><div className="mt-3 flex items-center justify-between gap-3"><span className="text-xs text-[#7a8980]">{input.length}/500</span><button onClick={generate} disabled={loading || input.trim().length < 2} className="h-11 px-5 rounded-[6px] bg-[#E58889] text-white font-bold flex items-center gap-2 disabled:opacity-45">{loading ? <Loader2 className="animate-spin" size={18} /> : <Sparkles size={18} />}{loading ? '正在润色…' : '生成自然表达'}</button></div></div>
 
     {error && <p role="alert" className="mt-5 rounded-[6px] bg-[#fae5e5] border border-[#efc5c6] p-4 text-sm text-[#a43e47]">{error}</p>}
+    {result?.fallback && <p className="mt-5 rounded-[6px] bg-[#fff3df] border border-[#efd6aa] p-4 text-sm text-[#8a652d]">AI 暂时没有返回结果，下面展示同场景示例，不是对本次输入的翻译。</p>}
     {result && <div className="mt-7 rounded-[7px] bg-[#fffdfc] border border-[#decfca] overflow-hidden"><div className="px-5 py-3 bg-[#eef3eb] border-b border-[#d7e0d3] flex items-center justify-between gap-3"><span className="text-xs font-bold text-[#567357]">{result.scene} · 推荐表达</span><span className="text-[11px] text-[#74837d]">{result.mode === 'demo' ? '示例库演示' : 'AI 已生成'}</span></div><div className="p-5 md:p-7"><div className="flex items-start gap-3"><button onClick={speak} title="播放推荐表达" className="w-11 h-11 rounded-full bg-[#567357] text-white grid place-items-center shrink-0"><Volume2 size={19} /></button><div><p className="text-xl md:text-2xl font-bold leading-relaxed text-[#334a38]">{result.english}</p><p className="mt-2 text-sm text-[#65766c]">{result.translation}</p></div></div><div className="mt-6 grid md:grid-cols-2 gap-3"><div className="rounded-[6px] bg-[#F9F0ED] border border-[#e5d8d4] p-4"><p className="text-xs font-bold text-[#E58889]">语气感觉</p><p className="mt-2 text-sm leading-6">{result.tone}</p></div><div className="rounded-[6px] bg-[#F9F0ED] border border-[#e5d8d4] p-4"><p className="text-xs font-bold text-[#E58889]">适合什么时候说</p><p className="mt-2 text-sm leading-6">{result.usage}</p></div></div><div className="mt-5 flex flex-wrap gap-3"><button onClick={() => onAddPractice(result)} className="h-11 px-5 bg-[#567357] text-white rounded-[6px] font-bold flex items-center gap-2"><Play size={17} />加入跟读练习</button><button onClick={() => onAddReview(result)} className="h-11 px-5 bg-white border border-[#567357] text-[#567357] rounded-[6px] font-bold flex items-center gap-2"><RotateCcw size={17} />加入复习计划</button><button onClick={() => { setResult(null); setInput('') }} className="h-11 px-4 text-[#6b7d72] flex items-center gap-2"><Check size={16} />换一句</button></div></div></div>}
   </div>
 }

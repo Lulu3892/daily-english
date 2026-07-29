@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { currentUser } from '@/lib/auth'
+import { prisma } from '@/lib/prisma'
 
 type Scene = 'interview' | 'travel' | 'workplace' | 'daily'
 
@@ -41,12 +43,28 @@ function isScene(value: unknown): value is Scene {
 }
 
 export async function POST(request: Request) {
+  const user = await currentUser()
+  if (!user) return NextResponse.json({ error: '请先登录后再使用 AI 表达助手。' }, { status: 401 })
+
   const body = await request.json().catch(() => null)
   const input = typeof body?.input === 'string' ? body.input.trim() : ''
   const scene: Scene = isScene(body?.scene) ? body.scene : 'daily'
   if (input.length < 2 || input.length > 500) {
     return NextResponse.json({ error: '请输入 2 到 500 个字符的表达意图。' }, { status: 400 })
   }
+
+  const today = new Date().toISOString().slice(0, 10)
+  const allowed = await prisma.$transaction(async transaction => {
+    const usage = await transaction.aiDailyUsage.findUnique({ where: { userId_date: { userId: user.id, date: today } } })
+    if (usage && usage.count >= 5) return false
+    await transaction.aiDailyUsage.upsert({
+      where: { userId_date: { userId: user.id, date: today } },
+      create: { userId: user.id, date: today, count: 1 },
+      update: { count: { increment: 1 } },
+    })
+    return true
+  })
+  if (!allowed) return NextResponse.json({ error: '今天的 5 次 AI 体验已经用完，明天再来练习吧。' }, { status: 429 })
 
   const apiKey = process.env.SILICONFLOW_API_KEY
   if (!apiKey) {
@@ -88,7 +106,6 @@ export async function POST(request: Request) {
     return NextResponse.json({ ...result, scene: sceneNames[scene], mode: 'ai' })
   } catch (error) {
     console.error('SiliconFlow expression generation failed', error)
-    const timedOut = error instanceof Error && error.name === 'AbortError'
-    return NextResponse.json({ error: timedOut ? '等待硅基流动超过 30 秒，已停止本次请求。请稍后再试，不会自动重复请求。' : '结果没有成功返回。请检查网络或在硅基流动控制台更换可用模型。' }, { status: timedOut ? 504 : 502 })
+    return NextResponse.json({ ...demos[scene], scene: sceneNames[scene], mode: 'demo', fallback: true })
   }
 }
