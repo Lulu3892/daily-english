@@ -1,0 +1,75 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id String @id @default(cuid())
+  name String
+  email String @unique
+  passwordHash String
+  sessions Session[]
+  learningState LearningState?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model LearningState {
+  id String @id @default(cuid())
+  userId String @unique
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  records Json
+  words Json
+  aiSentences Json?
+  updatedAt DateTime @updatedAt
+}
+
+model Session {
+  id String @id @default(cuid())
+  token String @unique
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  @@index([userId])
+}
+
+model Material {
+  id String @id @default(cuid())
+  title String
+  source String?
+  level String
+  sentences Sentence[]
+  createdAt DateTime @default(now())
+}
+model Sentence {
+  id String @id @default(cuid())
+  materialId String
+  material Material @relation(fields: [materialId], references: [id], onDelete: Cascade)
+  order Int
+  text String
+  translation String?
+  audioUrl String?
+  attempts Attempt[]
+  @@unique([materialId, order])
+}
+model Attempt {
+  id String @id @default(cuid())
+  sentenceId String
+  sentence Sentence @relation(fields: [sentenceId], references: [id], onDelete: Cascade)
+  answer String
+  rating Int
+  createdAt DateTime @default(now())
+}
+model Word {
+  id String @id @default(cuid())
+  term String @unique
+  meaning String
+  example String?
+  mastered Boolean @default(false)
+  createdAt DateTime @default(now())
+}

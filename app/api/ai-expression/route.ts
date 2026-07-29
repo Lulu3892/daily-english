@@ -1,0 +1,94 @@
+import { NextResponse } from 'next/server'
+
+type Scene = 'interview' | 'travel' | 'workplace' | 'daily'
+
+const sceneNames: Record<Scene, string> = {
+  interview: '面试',
+  travel: '旅行',
+  workplace: '职场',
+  daily: '日常交流',
+}
+
+const demos: Record<Scene, { english: string; translation: string; tone: string; usage: string }> = {
+  interview: {
+    english: 'I am excited about this role because it combines user insight with practical problem-solving.',
+    translation: '我对这个岗位很感兴趣，因为它结合了用户洞察和解决实际问题的能力。',
+    tone: '积极、自信，但不会显得过度夸张。',
+    usage: '适合回答“为什么对这个岗位感兴趣”，后面可以继续补充一段具体经历。',
+  },
+  travel: {
+    english: 'Could you point me toward the easiest way to get downtown?',
+    translation: '你能告诉我去市中心最方便的方式吗？',
+    tone: '礼貌、自然，比直接说“Where is downtown?”更完整。',
+    usage: '适合在机场、车站或酒店向工作人员问路。',
+  },
+  workplace: {
+    english: 'Could we take a moment to clarify the next steps and who is responsible for each one?',
+    translation: '我们能花一点时间确认下一步安排，以及每项任务由谁负责吗？',
+    tone: '专业、协作，不会给人命令式的感觉。',
+    usage: '适合会议收尾或项目分工不够明确时使用。',
+  },
+  daily: {
+    english: 'That sounds good to me. Just let me know what time works best for you.',
+    translation: '我觉得可以，你告诉我什么时间最方便就好。',
+    tone: '轻松、友好，适合熟人之间商量安排。',
+    usage: '适合回复聚会、吃饭或其他日常邀约。',
+  },
+}
+
+function isScene(value: unknown): value is Scene {
+  return value === 'interview' || value === 'travel' || value === 'workplace' || value === 'daily'
+}
+
+export async function POST(request: Request) {
+  const body = await request.json().catch(() => null)
+  const input = typeof body?.input === 'string' ? body.input.trim() : ''
+  const scene: Scene = isScene(body?.scene) ? body.scene : 'daily'
+  if (input.length < 2 || input.length > 500) {
+    return NextResponse.json({ error: '请输入 2 到 500 个字符的表达意图。' }, { status: 400 })
+  }
+
+  const apiKey = process.env.SILICONFLOW_API_KEY
+  if (!apiKey) {
+    return NextResponse.json({ ...demos[scene], scene: sceneNames[scene], mode: 'demo' })
+  }
+
+  try {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 30000)
+    const response = await fetch('https://api.siliconflow.cn/v1/chat/completions', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: process.env.SILICONFLOW_MODEL || 'Qwen/Qwen2.5-7B-Instruct',
+        temperature: 0.4,
+        max_tokens: 500,
+        stream: false,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'system',
+            content: '你是一名面向中国学习者的英语口语教练。根据用户的真实意图，给出一句自然、简洁、可以直接说出口的英语。必须严格返回 JSON，不要使用 Markdown。JSON 必须包含 english、translation、tone、usage 四个字符串字段。translation 是英语推荐句准确的简体中文含义；tone 和 usage 使用简体中文。不要改变用户原意，不要加入用户没有表达的信息。',
+          },
+          { role: 'user', content: `场景：${sceneNames[scene]}\n用户想表达：${input}` },
+        ],
+      }),
+    }).finally(() => clearTimeout(timeout))
+    if (!response.ok) {
+      const details = await response.text()
+      throw new Error(`SiliconFlow request failed: ${response.status} ${details.slice(0, 200)}`)
+    }
+    const data = await response.json()
+    const outputText = data.choices?.[0]?.message?.content
+    if (typeof outputText !== 'string') throw new Error('SiliconFlow returned an empty response')
+    const jsonText = outputText.replace(/^```json\s*/i, '').replace(/\s*```$/, '').trim()
+    const result = JSON.parse(jsonText)
+    if (!result.english || !result.translation || !result.tone || !result.usage) throw new Error('SiliconFlow returned an incomplete response')
+    return NextResponse.json({ ...result, scene: sceneNames[scene], mode: 'ai' })
+  } catch (error) {
+    console.error('SiliconFlow expression generation failed', error)
+    const timedOut = error instanceof Error && error.name === 'AbortError'
+    return NextResponse.json({ error: timedOut ? '等待硅基流动超过 30 秒，已停止本次请求。请稍后再试，不会自动重复请求。' : '结果没有成功返回。请检查网络或在硅基流动控制台更换可用模型。' }, { status: timedOut ? 504 : 502 })
+  }
+}
