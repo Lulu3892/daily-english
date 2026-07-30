@@ -42,6 +42,24 @@ function isScene(value: unknown): value is Scene {
   return value === 'interview' || value === 'travel' || value === 'workplace' || value === 'daily'
 }
 
+function parseModelOutput(output: string) {
+  const cleaned = output.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()
+  if (cleaned.startsWith('{') && cleaned.endsWith('}')) {
+    try {
+      const parsed = JSON.parse(cleaned)
+      if (parsed.english && parsed.translation && parsed.tone && parsed.usage) return parsed
+    } catch {}
+  }
+
+  const fields: Record<string, string> = {}
+  for (const line of cleaned.split(/\r?\n/)) {
+    const match = line.trim().match(/^[-*#\s]*\*{0,2}(ENGLISH|TRANSLATION|TONE|USAGE)\*{0,2}\s*[:：]\s*(.+)$/i)
+    if (match) fields[match[1].toLowerCase()] = match[2].trim()
+  }
+  if (fields.english && fields.translation && fields.tone && fields.usage) return fields
+  throw new Error(`SiliconFlow returned an unsupported response (length: ${cleaned.length})`)
+}
+
 export async function POST(request: Request) {
   const user = await currentUser()
   if (!user) return NextResponse.json({ error: '请先登录后再使用 AI 表达助手。' }, { status: 401 })
@@ -81,13 +99,12 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         model: process.env.SILICONFLOW_MODEL || 'Qwen/Qwen2.5-7B-Instruct',
         temperature: 0.4,
-        max_tokens: 500,
+        max_tokens: 350,
         stream: false,
-        response_format: { type: 'json_object' },
         messages: [
           {
             role: 'system',
-            content: '你是一名面向中国学习者的英语口语教练。根据用户的真实意图，给出一句自然、简洁、可以直接说出口的英语。必须严格返回 JSON，不要使用 Markdown。JSON 必须包含 english、translation、tone、usage 四个字符串字段。translation 是英语推荐句准确的简体中文含义；tone 和 usage 使用简体中文。不要改变用户原意，不要加入用户没有表达的信息。',
+            content: '你是一名面向中国学习者的英语口语教练。根据用户的真实意图，给出一句自然、简洁、可以直接说出口的英语。不要改变用户原意，不要加入用户没有表达的信息。只输出以下四行，不要使用 JSON、Markdown 或额外说明：\nENGLISH: 一句自然英语\nTRANSLATION: 对应的简体中文\nTONE: 简短的中文语气说明\nUSAGE: 简短的中文使用场景',
           },
           { role: 'user', content: `场景：${sceneNames[scene]}\n用户想表达：${input}` },
         ],
@@ -99,10 +116,8 @@ export async function POST(request: Request) {
     }
     const data = await response.json()
     const outputText = data.choices?.[0]?.message?.content
-    if (typeof outputText !== 'string') throw new Error('SiliconFlow returned an empty response')
-    const jsonText = outputText.replace(/^```json\s*/i, '').replace(/\s*```$/, '').trim()
-    const result = JSON.parse(jsonText)
-    if (!result.english || !result.translation || !result.tone || !result.usage) throw new Error('SiliconFlow returned an incomplete response')
+    if (typeof outputText !== 'string' || !outputText.trim()) throw new Error('SiliconFlow returned an empty response')
+    const result = parseModelOutput(outputText)
     return NextResponse.json({ ...result, scene: sceneNames[scene], mode: 'ai' })
   } catch (error) {
     console.error('SiliconFlow expression generation failed', error)
