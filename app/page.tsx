@@ -208,6 +208,12 @@ export default function Home() {
       setTab('review')
     } else setTab('practice')
   }
+  function saveAiFeedback(result: AiExpression, feedback: 'helpful' | 'off') {
+    setAiSentences(value => {
+      const existing = value.some(item => item.english.toLowerCase() === result.english.toLowerCase())
+      return existing ? value.map(item => item.english.toLowerCase() === result.english.toLowerCase() ? { ...item, feedback } : item) : [...value, { ...result, feedback, createdAt: new Date().toISOString() }]
+    })
+  }
   function startEmergency() { const until = Date.now() + 30 * 60 * 1000; localStorage.setItem('daily-english-emergency', String(until)); setEmergencyUntil(until); setNow(Date.now()); setMode('emergency'); setMaterial(0); setLoginOpen(false); setEntered(true); setTab('practice') }
   function login(name: string) { localStorage.setItem('daily-english-user', name); setUser(name); setMode('full'); setMaterial(0); setLoginOpen(false); setEntered(true) }
   async function logout() { await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {}); localStorage.removeItem('daily-english-user'); setUser(''); backHome() }
@@ -245,7 +251,7 @@ export default function Home() {
             <div className="mt-6"><div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3"><div><h3 className="font-bold">意群开口练</h3><p className="text-xs text-[#71827c] mt-1 leading-5">点击短语听分段发音，每段模仿两遍，再连成完整句子。</p></div><span className="w-fit shrink-0 px-2.5 py-1 rounded-full bg-[#f7e3e3] text-xs text-[#a8585a] font-bold">{phraseChunks.length} 个意群</span></div><div className="mt-3 grid grid-cols-1 sm:flex sm:flex-wrap gap-3">{phraseChunks.map((phrase, index) => <button key={phrase} onClick={() => speakPhrase(phrase)} className="w-full sm:w-auto min-h-14 px-4 bg-white border border-[#d7ded4] rounded-[6px] flex items-center gap-3 text-left text-[#405943] hover:border-[#567357]"><Volume2 size={16} className="text-[#E58889] shrink-0" /><span className="min-w-0"><small className="block text-[10px] text-[#8a998e]">意群 {index + 1}</small><span className="leading-6">{phrase}</span></span></button>)}</div></div>
             <div className="mt-5 grid grid-cols-2 sm:flex gap-3"><button onClick={() => { setAnswer(sentence.text); setRevealed(true) }} className="col-span-2 sm:col-span-1 px-4 sm:px-5 min-h-11 bg-[#567357] text-white rounded-[6px] flex justify-center gap-2 items-center"><Check size={17} />我已经开口练了一遍</button><button onClick={() => speakPhrase(sentence.text)} className="px-3 sm:px-4 min-h-11 soft rounded-[6px] flex justify-center gap-2 items-center"><Volume2 size={17} />再听完整句</button><button onClick={next} disabled={step === current.sentences.length - 1} className="sm:ml-auto px-3 sm:px-5 min-h-11 bg-[#567357] text-white rounded-[6px] flex justify-center gap-2 items-center disabled:opacity-35">下一句<ChevronRight size={17} /></button></div>
             {revealed && <SpeakingResult sentence={sentence.text} record={records[key]} onRate={rate} />}</>}
-          {tab === 'assistant' && mode === 'full' && <AiExpressionAssistant onAddPractice={result => addAiSentence(result, false)} onAddReview={result => addAiSentence(result, true)} />}
+          {tab === 'assistant' && mode === 'full' && <AiExpressionAssistant onAddPractice={result => addAiSentence(result, false)} onAddReview={result => addAiSentence(result, true)} onFeedback={saveAiFeedback} />}
           {tab === 'review' && <Review materials={allMaterials} records={records} setRecords={setRecords} onPractice={(mi, si) => { setMaterial(mi); setStep(si); setAnswer(''); setRevealed(false); setTab('practice') }} />}
           {tab === 'words' && <Words words={words} setWords={setWords} />}
         </section>
