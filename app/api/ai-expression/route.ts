@@ -85,7 +85,8 @@ export async function POST(request: Request) {
   const today = new Date().toISOString().slice(0, 10)
   const allowed = await prisma.$transaction(async transaction => {
     const usage = await transaction.aiDailyUsage.findUnique({ where: { userId_date: { userId: user.id, date: today } } })
-    if (usage && usage.count >= 5) return false
+    const dailyLimit = Number(process.env.AI_DAILY_LIMIT || 5)
+    if (usage && usage.count >= dailyLimit) return false
     await transaction.aiDailyUsage.upsert({
       where: { userId_date: { userId: user.id, date: today } },
       create: { userId: user.id, date: today, count: 1 },
