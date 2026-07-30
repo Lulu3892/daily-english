@@ -219,6 +219,7 @@ export default function Home() {
           <div className="hidden sm:block text-right px-2"><p className="text-xs text-[#6a827b]">综合掌握度</p><p className="font-bold text-lg">{mastery}%</p></div>
           {user ? <div className="flex items-center gap-2"><span className="hidden lg:block text-sm font-bold max-w-24 truncate">{user}</span><button title="退出登录" onClick={logout} className="h-10 px-3 soft rounded-[6px] flex items-center gap-2 text-sm font-bold"><LogOut size={17} /><span>退出</span></button></div> : <button onClick={() => setLoginOpen(true)} className="h-10 px-3 md:px-4 bg-[#173d34] text-white rounded-[6px] flex items-center gap-2"><LogIn size={17} /><span>登录</span></button>}
         </div>
+        {mode === 'emergency' && <div aria-live="polite" className="order-4 md:hidden w-full min-h-12 px-4 rounded-[6px] bg-[#f7dfe0] text-[#925051] border border-[#E58889] flex items-center justify-between gap-3"><span className="flex items-center gap-2 text-sm font-bold"><Timer size={17} />30 分钟急救剩余</span><strong className="text-lg tabular-nums">{emergencySeconds > 0 ? emergencyTime : '00:00'}</strong></div>}
       </header>
 
       <div className={`grid gap-5 flex-1 ${tab === 'practice' ? 'lg:grid-cols-[300px_1fr]' : 'grid-cols-1'}`}>
