@@ -43,6 +43,14 @@ const materials = [
     { text: 'Let me rephrase that so my meaning is clearer.', translation: '让我换一种说法，把意思表达得更清楚。' },
   ]},
 ]
+const todaySentences = [
+  { text: 'Small steps still move you forward.', translation: '小步前进，也是在向前。' },
+  { text: 'Let me think about that for a moment.', translation: '让我想一下这个问题。' },
+  { text: 'I would be happy to help with that.', translation: '我很乐意帮忙。' },
+  { text: 'That sounds like a great idea.', translation: '听起来是个很棒的主意。' },
+  { text: 'Could you say that a little more slowly?', translation: '你可以说慢一点吗？' },
+]
+const getTodaySentence = () => todaySentences[Math.floor(Date.now() / 86400000) % todaySentences.length]
 
 const initialWords: Word[] = [
   { term: 'devotion', meaning: '投入；热爱', example: 'Attention is the beginning of devotion.', stage: 0 },
@@ -154,6 +162,7 @@ export default function Home() {
   const reviewItems = Object.entries(records).filter(([, item]) => item.rating < 3)
   const emergencySeconds = Math.max(0, Math.ceil((emergencyUntil - now) / 1000))
   const emergencyTime = `${String(Math.floor(emergencySeconds / 60)).padStart(2, '0')}:${String(emergencySeconds % 60).padStart(2, '0')}`
+  const todaySentence = getTodaySentence()
 
   function scoreAnswer() {
     const target = clean(sentence.text); const typed = clean(answer)
@@ -226,6 +235,7 @@ export default function Home() {
         {tab === 'practice' && <aside className="glass rounded-[8px] p-4"><div className="flex items-center justify-between mb-4"><div><h2 className="font-bold flex gap-2 items-center"><Library size={18} />选择口语材料</h2><p className="text-xs text-[#74837d] mt-1">{mode === 'full' ? '完整课程 · 多场景表达' : '急救精选 · 高频短句'}</p></div><span className="text-xs text-[#668078]">{visibleMaterials.length} 组</span></div><div className="grid sm:grid-cols-3 lg:grid-cols-1 gap-3">{visibleMaterials.map((item, index) => <button key={item.title} onClick={() => selectMaterial(index)} className={`text-left p-4 rounded-[7px] border transition ${material === index ? 'bg-white border-[#E58889] shadow-md' : 'bg-white border-[#e5d8d4] hover:border-[#E58889]'}`}><div className="flex justify-between"><span style={{ background: item.color }} className="text-white text-[11px] px-2 py-1 rounded-full">{item.level}</span><span className="text-xs text-[#69817a]">{item.duration}</span></div><h3 className="font-bold mt-3 leading-snug">{item.title}</h3><p className="text-xs text-[#69817a] mt-1">{item.source} · {item.sentences.length} 句跟读</p></button>)}</div></aside>}
 
         <section className="glass rounded-[8px] p-4 sm:p-5 md:p-8 min-h-[670px]">
+          {tab === 'practice' && <div className="mb-6 rounded-[7px] border border-[#d7e0d3] bg-[#eef3eb] p-4 flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold text-[#567357]">今日一句</p><p className="mt-1 font-bold text-[#334a38]">{todaySentence.text}</p><p className="text-sm text-[#65766c] mt-1">{todaySentence.translation}</p></div><button onClick={() => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(todaySentence.text); u.lang = 'en-US'; u.rate = 0.85; speechSynthesis.speak(u) }} className="h-10 px-3 rounded-[6px] bg-[#567357] text-white flex items-center gap-2"><Volume2 size={16} />听一句</button></div>}
           {tab === 'practice' && <><div className="flex flex-wrap justify-between gap-3"><div><p className="text-xs text-[#e33e70] font-bold">{current.level} · {current.source}</p><h1 className="text-2xl md:text-3xl font-bold mt-1">{current.title}</h1></div><div className="text-sm text-[#627b73]">第 {step + 1} / {current.sentences.length} 句</div></div>
             <div className="mt-5 h-1.5 bg-white/60 rounded-full overflow-hidden"><div className="h-full bg-[#ec497c]" style={{ width: `${(step + 1) / current.sentences.length * 100}%` }} /></div>
             <div className="mt-6 rounded-[7px] bg-[#F9F0ED] border border-[#e5d8d4] px-4 sm:px-5 py-6 text-center"><p className="text-xs font-bold text-[#E58889]">本句跟读 · 点击单词可收藏</p><p className="mt-3 text-xl sm:text-2xl md:text-3xl font-bold leading-[1.7] text-[#334a38]">{sentence.text.split(' ').map((word, index) => { const term = word.toLowerCase().replace(/[^a-z'-]/g, ''); return <button key={`${word}-${index}`} onClick={() => addWord(word)} title="加入本轮单词复习" className={`mr-1 sm:mr-2 px-0.5 sm:px-1 rounded-[4px] transition-colors duration-300 ${addedWord === term ? 'bg-[#dcead9] text-[#567357]' : 'hover:bg-[#f4dddd] hover:text-[#a34d50]'}`}>{word}</button> })}</p><p className="mt-2 text-sm text-[#6b786f]">{sentence.translation}</p></div>
