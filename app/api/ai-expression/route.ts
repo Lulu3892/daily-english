@@ -49,6 +49,7 @@ function parseModelOutput(output: string) {
       const parsed = JSON.parse(cleaned)
       if (parsed.english && parsed.translation && parsed.tone && parsed.usage) {
         if (/[,，:：;；-]$/.test(parsed.english.trim())) throw new Error('SiliconFlow returned an incomplete English sentence')
+        if (/[\u3400-\u9fff]/.test(String(parsed.english))) throw new Error('Invalid mixed-language English output')
         return parsed
       }
     } catch {}
@@ -64,6 +65,7 @@ function parseModelOutput(output: string) {
   }
   if (fields.english && fields.translation && fields.tone && fields.usage) {
     if (/[,，:：;；-]$/.test(fields.english)) throw new Error('SiliconFlow returned an incomplete English sentence')
+    if (/[\u3400-\u9fff]/.test(fields.english)) throw new Error('Invalid mixed-language English output')
     return fields
   }
   throw new Error(`SiliconFlow returned an unsupported response (length: ${cleaned.length})`)
@@ -111,6 +113,10 @@ export async function POST(request: Request) {
         max_tokens: 350,
         stream: false,
         messages: [
+          {
+            role: 'system',
+            content: 'The ENGLISH field must contain natural English only. Never copy Chinese characters into ENGLISH. TRANSLATION, TONE and USAGE must use simplified Chinese.',
+          },
           {
             role: 'system',
             content: '你是一名面向中国学习者的英语口语教练。必须完整保留用户输入中的每个分句、转折、时间和人物关系，不得只翻译前半句，也不得增加用户没有表达的信息。给出自然、简洁、可以直接说出口的英语。每个字段必须完整，英文不能以逗号、冒号、分号或连字符结尾。只输出以下四个标签，不要使用 JSON、Markdown 或额外说明；内容较长时可以在标签内容内自然换行：\nENGLISH: 完整的自然英语\nTRANSLATION: 推荐英语的完整简体中文含义\nTONE: 简短的中文语气说明\nUSAGE: 简短的中文使用场景',
