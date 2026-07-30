@@ -47,16 +47,25 @@ function parseModelOutput(output: string) {
   if (cleaned.startsWith('{') && cleaned.endsWith('}')) {
     try {
       const parsed = JSON.parse(cleaned)
-      if (parsed.english && parsed.translation && parsed.tone && parsed.usage) return parsed
+      if (parsed.english && parsed.translation && parsed.tone && parsed.usage) {
+        if (/[,，:：;；-]$/.test(parsed.english.trim())) throw new Error('SiliconFlow returned an incomplete English sentence')
+        return parsed
+      }
     } catch {}
   }
 
   const fields: Record<string, string> = {}
-  for (const line of cleaned.split(/\r?\n/)) {
-    const match = line.trim().match(/^[-*#\s]*\*{0,2}(ENGLISH|TRANSLATION|TONE|USAGE)\*{0,2}\s*[:：]\s*(.+)$/i)
-    if (match) fields[match[1].toLowerCase()] = match[2].trim()
+  const labels = ['ENGLISH', 'TRANSLATION', 'TONE', 'USAGE'] as const
+  const allLabels = labels.join('|')
+  for (const label of labels) {
+    const pattern = new RegExp(`(?:^|\\n)[-*#\\s]*\\*{0,2}${label}\\*{0,2}\\s*[:：]\\s*([\\s\\S]*?)(?=\\n[-*#\\s]*\\*{0,2}(?:${allLabels})\\*{0,2}\\s*[:：]|$)`, 'i')
+    const match = cleaned.match(pattern)
+    if (match) fields[label.toLowerCase()] = match[1].replace(/\s*\r?\n\s*/g, ' ').trim()
   }
-  if (fields.english && fields.translation && fields.tone && fields.usage) return fields
+  if (fields.english && fields.translation && fields.tone && fields.usage) {
+    if (/[,，:：;；-]$/.test(fields.english)) throw new Error('SiliconFlow returned an incomplete English sentence')
+    return fields
+  }
   throw new Error(`SiliconFlow returned an unsupported response (length: ${cleaned.length})`)
 }
 
@@ -98,13 +107,13 @@ export async function POST(request: Request) {
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         model: process.env.SILICONFLOW_MODEL || 'Qwen/Qwen2.5-7B-Instruct',
-        temperature: 0.4,
+        temperature: 0.2,
         max_tokens: 350,
         stream: false,
         messages: [
           {
             role: 'system',
-            content: '你是一名面向中国学习者的英语口语教练。根据用户的真实意图，给出一句自然、简洁、可以直接说出口的英语。不要改变用户原意，不要加入用户没有表达的信息。只输出以下四行，不要使用 JSON、Markdown 或额外说明：\nENGLISH: 一句自然英语\nTRANSLATION: 对应的简体中文\nTONE: 简短的中文语气说明\nUSAGE: 简短的中文使用场景',
+            content: '你是一名面向中国学习者的英语口语教练。必须完整保留用户输入中的每个分句、转折、时间和人物关系，不得只翻译前半句，也不得增加用户没有表达的信息。给出自然、简洁、可以直接说出口的英语。每个字段必须完整，英文不能以逗号、冒号、分号或连字符结尾。只输出以下四个标签，不要使用 JSON、Markdown 或额外说明；内容较长时可以在标签内容内自然换行：\nENGLISH: 完整的自然英语\nTRANSLATION: 推荐英语的完整简体中文含义\nTONE: 简短的中文语气说明\nUSAGE: 简短的中文使用场景',
           },
           { role: 'user', content: `场景：${sceneNames[scene]}\n用户想表达：${input}` },
         ],
